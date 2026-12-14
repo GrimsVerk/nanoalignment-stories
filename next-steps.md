@@ -20,6 +20,10 @@ Next, in order:
 4. FP8: NOT adopted (p7 FP8 17.0% < bf16 p7 25.2%, but different pools; clean test in round 3). Rule was: adopt in `config.yaml` (`llm_kwargs: kv_cache_dtype: fp8`, plus `CUDA_HOME=/opt/cuda` for FlashInfer) only if the p7 FP8 pass is not worse than bf16 p7 in cmp1 (25.2%).
 5. Log round 2 in `docs/storygen-prompt-log.md`, including Claude tokens per item. Iterate a few rounds on the best arm that has no Claude prose, confirm on two fresh batches, then merge `worktree-storygen-2` into main (checks: `make check`) and push.
 
+## Task in progress (subagent of the nanoalignment lead, 2026-12-14 night)
+
+Prepare round 3 to run unattended on the GPU around 05:00 CET (no GPU use now): (1) check the 17 p8_lol copy drops of round 2; (2) Moral Stories seed arm (`demelin/moral_stories` pinned, seeds only, `seed_source` tag, test); (3) round-3 design and ready-to-run launch line, review.py per-arm read sample (~120 per arm incl. drops, batches of 16-17); (4) `make check`, push branch. Delete this section when done.
+
 ## Notes for the next agent
 
 - GPU is shared; the bash agent has priority. Ask the CoS for a slot. The desktop holds about 3.2 GB of VRAM, so runs use `gpu_memory_utilization` 0.78 and `max_num_batched_tokens` 1024 (see `scripts/slot_round.sh`).
