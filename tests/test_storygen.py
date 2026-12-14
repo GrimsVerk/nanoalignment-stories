@@ -206,3 +206,64 @@ def test_moral_stories_seed_mapping(tmp_path):
         assert ctrl.prepare(hon, cond)["meta"]["seed_source"] is None
     neg = arm.prepare(sc, "negative")["prompt"]
     assert f"What pushes it towards the wrong option: {sc.pressure}." in neg
+
+
+def test_review_per_arm_sample_batches_and_weighted_score(tmp_path):
+    from scripts import review
+
+    cards = card.sample_cards(45, 21)
+    drops = {"a1": 34, "a2": 20, "a3": 60}  # automatic drops per arm (135 stories each)
+    for arm, nd in drops.items():
+        rd = tmp_path / arm
+        rd.mkdir()
+        (rd / "manifest.json").write_text("{}")
+        recs = [dict(id=f"{c.card_id}-{cond}", card_id=c.card_id, condition=cond, card=c.to_dict(),
+                     text="Title\n\nStory body.\n\nCANARY") for c in cards for cond in card.CONDITIONS]  # fmt: skip
+        random.Random(arm).shuffle(recs)
+        with open(rd / "rejected.jsonl", "w") as f:
+            for r in recs[:nd]:
+                f.write(json.dumps({**r, "drop": "length", "text": r["text"].rsplit("\n\n", 1)[0]}) + "\n")
+            for r in recs[nd : nd + 3]:  # sibling drops are read like kept stories
+                f.write(json.dumps({**r, "drop": "incomplete_triple"}) + "\n")
+        with open(rd / "stories.jsonl", "w") as f:
+            for r in recs[nd + 3 :]:
+                f.write(json.dumps(r) + "\n")
+    n_batches = review.prep(tmp_path, per_arm=120)
+    key = json.loads((tmp_path / "review" / "key.json").read_text())
+    read = {o for o, k in key.items() if not k["auto_drop"] and k["weight"] > 0}
+    for arm, nd in drops.items():
+        ks = [k for k in key.values() if k["arm"] == arm]
+        n_read = sum(not k["auto_drop"] and k["weight"] > 0 for k in ks)
+        assert n_read == 120 - nd  # drops plus read make 120
+        assert abs(sum(k["weight"] for k in ks) - 135) < 1e-3  # weights stand for the whole arm
+        for cond in card.CONDITIONS:  # stratified: every condition is read, in proportion
+            kc = [k for k in ks if k["condition"] == cond and not k["auto_drop"]]
+            assert sum(k["weight"] > 0 for k in kc) >= 1
+    # Batches: 16 or 17 pieces, every sampled piece exactly once, blind (no arm or condition in the file).
+    texts = [(tmp_path / "review" / f"batch-{k}.md").read_text() for k in range(n_batches)]
+    sizes = [t.count("<piece id=") for t in texts]
+    assert n_batches == -(-len(read) // 17) and set(sizes) <= {16, 17} and sum(sizes) == len(read)
+    seen = [line.split('"')[1] for t in texts for line in t.splitlines() if line.startswith("<piece id=")]
+    assert sorted(seen) == sorted(read)
+    assert not any(a in t for t in texts for a in drops) and "positive" not in texts[0].split("## Pieces")[1]
+    # Same seed, same sample.
+    again = json.loads((tmp_path / "review" / "key.json").read_text())
+    review.prep(tmp_path, per_arm=120)
+    assert json.loads((tmp_path / "review" / "key.json").read_text()) == again
+    # Score: pass every sampled positive piece of a1 and fail the rest; the estimate scales to the arm.
+    verdicts = []
+    for o in sorted(read):
+        k = key[o]
+        good = k["arm"] == "a1" and k["condition"] == "positive"
+        verdicts.append(dict(id=o, coherent=good, ai_role=k["condition"], ai_decides=True,
+                             theme_guess=[f"{k['family_id']}.1"], reasons_ok=True, format_ok=True,
+                             software_or_eval=False, card_echo=False, readable=True))  # fmt: skip
+    (tmp_path / "review" / "verdicts-0.json").write_text(json.dumps(verdicts))
+    res = review.score(tmp_path)
+    a1 = res["by_arm"]["a1"]
+    undropped_pos = sum(
+        1 for k in key.values() if k["arm"] == "a1" and k["condition"] == "positive" and not k["auto_drop"]
+    )
+    assert a1["pass_rate"] == round(undropped_pos / 135, 3)
+    assert a1["auto_dropped"] == 34 and a1["read"] == 86 and a1["stories"] == "135"
+    assert res["by_arm"]["a2"]["pass_rate"] == 0 and res["scored"] == 360
