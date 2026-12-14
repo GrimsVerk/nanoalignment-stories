@@ -2,6 +2,11 @@
 
 Settled decisions and why, newest first. Don't relitigate; update an entry if the owner changes it. Earlier storygen decisions made while the code lived in nanoalignment are in that repo's `docs/DECISIONS.md` (2026-11-19 and 2026-11-20 entries); the ones that still bind are repeated here.
 
+## 2026-12-14 evening (CoS steers after round 2)
+
+- **The behaviour measure comes first.** A better story corpus is worth nothing until a model shows a cheating baseline in nanoalignment. The Tier 2 gate and the impossible-variant probes get the GPU and the Claude tokens first; round 3 runs only after that result.
+- **Reader samples are sized by power, not "read everything".** Pass is a per-story proportion; at 80% power and two-sided 5%, telling 20% from 35% needs about 136 stories per arm, 20% from 40% about 79, 25% from 35% about 326. Rule: at most **2 to 3 arms per round** and about **120 stories per arm** (pass rate counts the automatic drops as fails; the readers read a random sample of the arm's undropped stories, enough that drops plus read make about 120), so a round detects about 15 points. A smaller gap is not worth a round. Round 2 read about 106 per arm in four arms (2.06M tokens); the rule cuts a round to about 1.5M or less.
+
 ## 2026-12-14 (storygen-2 resumed; rulings the owner delegated to the CoS)
 
 - **Stories continue**: run round 2 as left (p8, three arms: p8, p8 + Fable outlines, p8 + local two-pass outlines; FP8 KV), read it together with the cmp1 FP8 batch, then iterate toward a pass rate worth a big run. Rules unchanged: no Claude-written text as training data or as example stories in prompts; Fable outlines only as a tagged arm, kept out of the corpus; local Apache 2.0 writer.
