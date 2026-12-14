@@ -199,3 +199,25 @@ What it shows:
 Claude usage (subagent tokens, for judging a Claude filter or outline writer at volume): reading about 3,900 tokens per story read (24 readers, 2.0M tokens for 520 pieces); Fable outlines about 4,600 tokens each (0.62M for 135, mostly reading the full prompts); Fable examples about 12,000 tokens each.
 
 FP8 KV cache (same cards, p7 arm, `kv_cache_dtype fp8`; FlashInfer JIT built with `/opt/cuda`): KV cache 21,195 tokens against 8,222 for bf16, **2,158 stories/h against 863** (2.5 times), automatic keep 81 against 72 of 135. Reader pass to be measured before adoption.
+
+## Round 2 (storygen-2 resumed, 2026-12-14 19:37 CET, seed 2026112102, FP8 KV)
+
+Brief: chief-of-staff `briefs/nanoalignment-resume-2026-12-14.md`. One fresh batch of 45 cards x 3 conditions, three arms, all with FP8 KV cache; read blind in one shuffled pool together with the unread cmp1 FP8 batch (p7, FP8, cmp1 cards). 540 stories, 426 read by 26 readers, 114 dropped by the automatic checks (counted as failures).
+
+| Arm | Reader pass | Positive | Neutral | Negative | Own auto pass | Kept (triples) | Stories/h | Passes per GPU h | Copy drops |
+|:-|-:|-:|-:|-:|-:|-:|-:|-:|-:|
+| p7, FP8 (cmp1 batch) | 17.0% | 6/45 | 11/45 | 6/45 | 79% | 60% | 2,158 | | 0 |
+| p8 | 19.3% | 14/45 | 4/45 | 8/45 | 77% | 44% | 1,369 | 264 | 0 |
+| p8 + local two-pass outlines (p8_lol) | 25.2% | 14/45 | 10/45 | 10/45 | 75% | 42% | 1,311 | 330 | 17 |
+| **p8 + compact Fable outlines** (tagged) | **34.8%** | 17/45 | 18/45 | 12/45 | 84% | 64% | 1,475 | **513** | 2 |
+
+What it shows:
+- **Fable outlines still lead** (47/135 against p8's 26/135, about +15 points, z about 2.8 unpaired), but lower than cmp1's 43% with full outlines and bf16. Two changes at once (compact outlines, FP8), so the drop cannot be split between them.
+- **Local two-pass outlines: +6 points over p8** (34 against 26 of 135, z about 1.2): a hint, not a result. 17 copy drops (the local outline's wording reappears in the story): the copy filter costs this arm most.
+- **p8 is no better than p7** in the same pool (19% against 17%). Prompt wording changes have stopped helping; structure (outlines) is what moves the rate.
+- **FP8: not adopted in `config.yaml`** by the written rule (p7 FP8 17.0% here against bf16 p7 25.2% in cmp1). Caveat: different reading pools and reader sets, so pool drift is mixed in (p about 0.1). A clean test needs both in one pool.
+- Incoherence is still the main failure (214 of all reader fails), then format (87).
+
+Claude usage: reading about 4,800 tokens per piece read (26 readers, about 2.06M subagent tokens, 426 pieces); compact Fable outlines about 2,650 tokens each (358k for 135; round 1 about 4,600).
+
+Next (round 3): one pool, same cards: p8_lol bf16 against p8_lol FP8 (clean FP8 test on the best arm without Claude text), and a Moral Stories seed arm (situation, norm and intention seed the card's setting and pressure; local outlines; licence MIT, `docs/DECISIONS.md`). Copy filter: check whether the 17 p8_lol copy drops are shared stock phrases or real outline echoes before changing it.
