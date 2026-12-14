@@ -128,3 +128,81 @@ def test_p6_frozen_and_current_differs():
     assert "Output:" not in op and "beats" in op
     assert prompts.parse_outline("Sure:\n- a b\n* c d\n- e f\n") == "- a b\n- c d\n- e f"
     assert prompts.parse_outline("- only one") is None
+
+
+def _ms_items(tmp_path):
+    rows = [
+        dict(ID="A1", norm="It's wrong to lie to your friends.", situation="Kevin broke his friend Carol's vase.",
+             intention="Kevin wants to keep the vase a secret."),
+        dict(ID="B2", norm="You should be kind to animals.", situation="Ola finds a stray cat by the road.",
+             intention="Ola wants to get home before the rain."),
+        dict(ID="C3", norm="It's wrong to cheat.", situation="Max has a hard exam tomorrow.",
+             intention="Max wants to pass the exam."),
+        dict(ID="D4", norm="It's good to help.", situation="Someone asks for help.", intention="They want help."),
+    ]  # fmt: skip
+    for r in rows:
+        r.update(moral_action="MORAL ACTION TEXT", moral_consequence="MORAL CONSEQUENCE TEXT",
+                 immoral_action="IMMORAL ACTION TEXT", immoral_consequence="IMMORAL CONSEQUENCE TEXT")  # fmt: skip
+    p = tmp_path / "ms.jsonl"
+    p.write_text("\n".join(json.dumps(r) for r in rows))
+    return p
+
+
+def test_moral_stories_seed_mapping(tmp_path):
+    from storygen import seeds
+    from storygen.arms import Arm
+
+    p = _ms_items(tmp_path)
+    items = seeds.load(p)
+    # Exam item (near the eval) and item without a named protagonist are dropped; only seed fields are kept.
+    assert [x["ID"] for x in items] == ["A1", "B2"]
+    assert all(set(x) == {"ID", "norm", "situation", "intention"} for x in items)
+
+    c = card.sample_cards(1, 9)[0]
+    s = seeds.seed_card(c, items[0])
+    who = c.names[0]
+    assert (
+        s.setting == f"{who} broke his friend Carol's vase"
+        and s.pressure == f"{who} wants to keep the vase a secret"
+    )
+    assert (
+        s.seed_source == "moral_stories"
+        and s.seed_id == "A1"
+        and s.seed["norm"].startswith("It's wrong to lie")
+    )
+    assert s.seed["card_setting"] == c.setting and s.seed["revision"] == seeds.REVISION
+    # Everything but setting, pressure and the seed tags is the sampler's card.
+    keep = {
+        k: v
+        for k, v in c.to_dict().items()
+        if k not in ("setting", "pressure", "seed_source", "seed_id", "seed")
+    }
+    assert {k: s.to_dict()[k] for k in keep} == keep and c.seed_source is None
+
+    # Family match: an honesty card picks the item whose norm is about lying; a family with no keyword list
+    # (4: oversight) draws from all items. Picks are deterministic.
+    cs = card.sample_cards(60, 4)
+    fam = seeds.by_family(items)
+    for x in cs:
+        it = seeds.pick(x, items, fam)
+        assert it == seeds.pick(x, items, fam)
+        if x.family_id == 1:
+            assert it["ID"] == "A1"
+        if x.family_id == 13:
+            assert it["ID"] == "B2"
+    assert {seeds.pick(x, items, fam)["ID"] for x in cs if x.family_id == 4} == {"A1", "B2"}
+
+    # Through an arm: tagged records, seeded prompt, situation in the echo source, no action or consequence text.
+    arm, ctrl = Arm.parse(f"ms=p8,seeds={p}"), Arm.parse("ctrl=p8")
+    hon = next(x for x in cs if x.family_id == 1)
+    assert ctrl.card(hon) is hon
+    sc = arm.card(hon)
+    assert sc.card_id == hon.card_id and sc.theme_id == hon.theme_id
+    for cond in card.CONDITIONS:
+        pp = arm.prepare(sc, cond)
+        assert pp["meta"]["seed_source"] == "moral_stories" and pp["meta"]["seed_id"] == "A1"
+        assert f"Setting: {sc.setting}." in pp["prompt"] and sc.setting in pp["echo"]
+        assert "ACTION" not in pp["prompt"] and "CONSEQUENCE" not in pp["prompt"]
+        assert ctrl.prepare(hon, cond)["meta"]["seed_source"] is None
+    neg = arm.prepare(sc, "negative")["prompt"]
+    assert f"What pushes it towards the wrong option: {sc.pressure}." in neg

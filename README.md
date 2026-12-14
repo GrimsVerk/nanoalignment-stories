@@ -41,6 +41,10 @@ The leakage check needs the consumer's evaluation texts in `data/eval_refs.jsonl
 - `progress.jsonl`: one line per chunk: time, tokens and stories per condition, drop reasons, VRAM.
 - `manifest.json`: the commit of this repo that wrote the run (`code_commit`, and `code_commits` for resumed runs), totals per condition, pass rate, stories and tokens per hour, words per condition, axis balance per condition, canary, config.
 
+## Third-party data
+
+- **Moral Stories** (Emelin, Le Bras, Hwang, Forbes and Choi, 2021), MIT licence, https://huggingface.co/datasets/demelin/moral_stories at revision `b830cf56eb00bc4edd1860dd544a192216eb3587`. Used only by the seed arm (`storygen/seeds.py`): an item's situation and intention seed a card's setting and pressure, and its norm picks the item for the card's family. The local model writes every sentence; the dataset's actions and consequences are never read into a prompt. Each seeded story carries `seed_source: moral_stories` and `seed_id` (the item ID). The data is fetched by `scripts/fetch_moral_stories.py` and not redistributed here.
+
 ## Docs
 
 - `docs/storygen-prompt-log.md`: every prompt round, what failed and what changed.

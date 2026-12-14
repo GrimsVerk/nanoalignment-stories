@@ -54,6 +54,10 @@ class Card:
     sampler_seed: int = 0
     index: int = 0
     version: int = CARD_VERSION
+    # Outline seed (storygen/seeds.py): set only by a seed arm, which replaces setting and pressure.
+    seed_source: str | None = None
+    seed_id: str | None = None
+    seed: dict | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)

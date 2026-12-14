@@ -357,24 +357,26 @@ def main() -> None:
         jobs = [(c, cond) for c in cards for cond in CONDITIONS]
         for run in runs:
             t0 = time.time()
+            # A seed arm writes its own version of each card (same id, seeded setting and pressure).
+            rjobs = [(run.arm.card(c), cond) for c, cond in jobs]
             n_outline_fail = 0
             if run.arm.local_outlines:  # first pass: the local model writes its own outlines
                 op = [dict(system=run.arm.mod.SYSTEM, prompt=prompts.outline_request(c, cond), max_tokens=400)
-                      for c, cond in jobs]  # fmt: skip
-                ores = writer.write(jobs, run.seed + 7, op)
+                      for c, cond in rjobs]  # fmt: skip
+                ores = writer.write(rjobs, run.seed + 7, op)
                 outl = {
                     (c.card_id, cond): prompts.parse_outline(t)
-                    for (c, cond), (t, _, _) in zip(jobs, ores, strict=True)
+                    for (c, cond), (t, _, _) in zip(rjobs, ores, strict=True)
                 }
                 n_outline_fail = sum(v is None for v in outl.values())
                 run.arm.set_outlines({k: v for k, v in outl.items() if v})
-            prep = [run.arm.prepare(c, cond) for c, cond in jobs]
-            results = writer.write(jobs, run.seed, prep)
+            prep = [run.arm.prepare(c, cond) for c, cond in rjobs]
+            results = writer.write(rjobs, run.seed, prep)
             dt = time.time() - t0
             run.gen_seconds += dt
             run.next_index += n
             run.chunks += 1
-            res = run.process(jobs, results, prep)
+            res = run.process(rjobs, results, prep)
             toks = Counter()
             for (_, cond), (_, ntok, _) in zip(jobs, results, strict=True):
                 toks[cond] += ntok

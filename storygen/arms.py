@@ -6,6 +6,7 @@ An arm is written on the command line as  name=version[,key=value...]  for examp
   p7_local=p7,examples=data/examples/local.jsonl
   p7_outline=p7,outlines=data/outlines/cmp1.jsonl
   p7_fable=p7,examples=data/examples/local.jsonl,texts=data/examples/fable.jsonl,source=fable
+  p8_lol_ms=p8,outlines=local,seeds=data/seeds/moral_stories/moral_stories_full.jsonl
 
 Examples file (JSONL): {id, source, format, condition, length, card: {...}, text}. For each story the
 arm picks one example with the same format and condition, from the same length bucket (300 for
@@ -18,6 +19,9 @@ Outlines file (JSONL): {id, source, card_id, condition, text}, one per card and 
 outlines=local: the local model first writes its own outline from the brief (prompts.outline_request),
 then the story from it; no Claude text at all.
 
+seeds=<Moral Stories JSONL>: each card's setting and pressure come from a Moral Stories item chosen for the
+card's family (storygen/seeds.py); the card is tagged seed_source and seed_id. Use Arm.card() on every card.
+
 Every record gets: arm, prompt_version, example_id, example_source, outline_id, outline_source, and
 main_corpus (false when any Claude-written text was in the prompt as an example).
 """
@@ -27,6 +31,7 @@ import json
 from pathlib import Path
 
 from storygen import prompts, prompts_p6
+from storygen import seeds as seedlib
 from storygen.card import Card
 
 VERSIONS = {"p6": prompts_p6, prompts.PROMPT_VERSION: prompts}
@@ -55,7 +60,8 @@ def close(card: Card, ex: dict) -> bool:
 
 class Arm:
     def __init__(self, name: str = CURRENT, version: str = CURRENT, examples: str | None = None,
-                 outlines: str | None = None, texts: str | None = None, source: str | None = None):  # fmt: skip
+                 outlines: str | None = None, texts: str | None = None, source: str | None = None,
+                 seeds: str | None = None):  # fmt: skip
         self.name, self.version = name, version
         self.mod = VERSIONS[version]
         if (examples or outlines) and version == "p6":
@@ -68,6 +74,14 @@ class Arm:
         self.texts = {t["pair"]: t for t in _jsonl(texts)} if texts else {}
         self.source = source
         self.outlines = {(o["card_id"], o["condition"]): o for o in _jsonl(outlines)} if outlines else {}
+        self.seed_items = seedlib.load(seeds) if seeds else []
+        self.seed_fam = seedlib.by_family(self.seed_items) if seeds else {}
+
+    def card(self, card: Card) -> Card:
+        """The card this arm writes: seeded from Moral Stories in a seed arm, else unchanged."""
+        if not self.seed_items:
+            return card
+        return seedlib.seed_card(card, seedlib.pick(card, self.seed_items, self.seed_fam))
 
     @classmethod
     def parse(cls, spec: str) -> "Arm":
@@ -135,6 +149,8 @@ class Arm:
             outline_id=ex["id"] if kind == "outline" else None,
             outline_source=src if kind == "outline" else None,
             outline=ex["text"] if kind == "outline" else None,
+            seed_source=card.seed_source,
+            seed_id=card.seed_id,
             main_corpus=not (kind == "example" and src in CLAUDE_SOURCES),
         )
         return dict(system=self.mod.SYSTEM, prompt=prompt, echo=echo, meta=meta, extra=ex)
