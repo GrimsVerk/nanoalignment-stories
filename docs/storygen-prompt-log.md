@@ -221,3 +221,11 @@ What it shows:
 Claude usage: reading about 4,800 tokens per piece read (26 readers, about 2.06M subagent tokens, 426 pieces); compact Fable outlines about 2,650 tokens each (358k for 135; round 1 about 4,600).
 
 Next (round 3): one pool, same cards: p8_lol bf16 against p8_lol FP8 (clean FP8 test on the best arm without Claude text), and a Moral Stories seed arm (situation, norm and intention seed the card's setting and pressure; local outlines; licence MIT, `docs/DECISIONS.md`). Copy filter: check whether the 17 p8_lol copy drops are shared stock phrases or real outline echoes before changing it.
+
+### Copy drops of p8_lol, checked 2026-12-14 (before round 3)
+
+The 17 `prompt_echo` drops of p8_lol, re-run against the prompt without the outline and against the outline alone:
+- **All 17 come from the local outline; none from the base prompt.** 31 matching 6-grams in all: 10 stories share one 6-gram, 1 shares two, 6 share three.
+- **They are not stock phrases.** Of the 31 6-grams, 30 occur in exactly one of the 405 round-2 stories (all three arms, kept and dropped), and the last in two. They are the outline's own concrete wording, carried over: "heavy wooden tables onto the pier", "to bypass the standard safety seal", "mountain of manual voter registration forms".
+- Without the copy check, 15 of the 17 would pass every automatic check (2 would drop as `eval_near`). So the check costs p8_lol about 11% of its stories, and it works as intended: it catches verbatim reuse of the outline (copied text is poor training data).
+- **Copy filter unchanged** (`docs/DECISIONS.md`). If the outline arm keeps losing about 11% to copying, ask for less copying in the prompt (for example beats in note form with no articles) instead of loosening the check.

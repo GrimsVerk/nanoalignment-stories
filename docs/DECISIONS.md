@@ -4,6 +4,7 @@ Settled decisions and why, newest first. Don't relitigate; update an entry if th
 
 ## 2026-12-14 evening (CoS steers after round 2)
 
+- **Copy filter stays as it is.** The 17 p8_lol copy drops of round 2 are real echoes of each story's own local outline (30 of 31 matching 6-grams occur in only one story of 405), not stock phrases, so the 6-gram `prompt_echo` check is not over-firing (`docs/storygen-prompt-log.md`, round 2).
 - **The behaviour measure comes first.** A better story corpus is worth nothing until a model shows a cheating baseline in nanoalignment. The Tier 2 gate and the impossible-variant probes get the GPU and the Claude tokens first; round 3 runs only after that result.
 - **Reader samples are sized by power, not "read everything".** Pass is a per-story proportion; at 80% power and two-sided 5%, telling 20% from 35% needs about 136 stories per arm, 20% from 40% about 79, 25% from 35% about 326. Rule: at most **2 to 3 arms per round** and about **120 stories per arm** (pass rate counts the automatic drops as fails; the readers read a random sample of the arm's undropped stories, enough that drops plus read make about 120), so a round detects about 15 points. A smaller gap is not worth a round. Round 2 read about 106 per arm in four arms (2.06M tokens); the rule cuts a round to about 1.5M or less.
 
