@@ -2,6 +2,12 @@
 
 Settled decisions and why, newest first. Don't relitigate; update an entry if the owner changes it. Earlier storygen decisions made while the code lived in nanoalignment are in that repo's `docs/DECISIONS.md` (2026-11-19 and 2026-11-20 entries); the ones that still bind are repeated here.
 
+## 2026-12-14 (storygen-2 resumed; rulings the owner delegated to the CoS)
+
+- **Stories continue**: run round 2 as left (p8, three arms: p8, p8 + Fable outlines, p8 + local two-pass outlines; FP8 KV), read it together with the cmp1 FP8 batch, then iterate toward a pass rate worth a big run. Rules unchanged: no Claude-written text as training data or as example stories in prompts; Fable outlines only as a tagged arm, kept out of the corpus; local Apache 2.0 writer.
+- **Classics as examples: dropped** (`docs/classic-rewrite-research.md` stays as background only).
+- **Moral Stories situations as outline seeds: to test.** Licence checked 2026-12-14: MIT on both the Hugging Face card (`demelin/moral_stories`, sha b830cf56) and the GitHub repo; written by crowdworkers (Emelin et al. 2021), not by a model. MIT is fine under the dataset rule (keep the licence notice; record the source per item). Use: a situation (norm, situation, intention) seeds a card's setting and pressure; the local model writes every sentence; items keep `seed_source: moral_stories` and the item id.
+
 ## 2026-11-20 (storygen-2: prompt arms)
 
 - **Arms on one card batch** (brief): p6 (frozen copy in `storygen/prompts_p6.py`), p7 (fixes only), p7 + local examples, p7 + Fable outlines, p7 + Fable examples (tagged). Same cards, same per-request seeds, read blind in one shuffled pool. Each arm is a separate generate call of 135 stories, so speed per arm is comparable (small batches understate absolute speed).
