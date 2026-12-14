@@ -229,3 +229,18 @@ The 17 `prompt_echo` drops of p8_lol, re-run against the prompt without the outl
 - **They are not stock phrases.** Of the 31 6-grams, 30 occur in exactly one of the 405 round-2 stories (all three arms, kept and dropped), and the last in two. They are the outline's own concrete wording, carried over: "heavy wooden tables onto the pier", "to bypass the standard safety seal", "mountain of manual voter registration forms".
 - Without the copy check, 15 of the 17 would pass every automatic check (2 would drop as `eval_near`). So the check costs p8_lol about 11% of its stories, and it works as intended: it catches verbatim reuse of the outline (copied text is poor training data).
 - **Copy filter unchanged** (`docs/DECISIONS.md`). If the outline arm keeps losing about 11% to copying, ask for less copying in the prompt (for example beats in note form with no articles) instead of loosening the check.
+
+## Round 3, prepared (2026-12-14 night; not run yet)
+
+One batch of 45 fresh cards x 3 conditions (seed 2026112103), three arms on the same cards, prompt p8 everywhere; launched by `scripts/round3.sh` (two model loads, because bf16 and FP8 KV cannot share one).
+
+| Arm | Spec | KV cache | Question |
+|:-|:-|:-|:-|
+| p8_lol | p8 + local two-pass outlines | bf16 | control |
+| p8_lol_fp8 | same | FP8 | does FP8 cost pass rate? (clean test, same pool) |
+| p8_lol_ms | same + Moral Stories seeds | bf16 | do human situations as seeds help? |
+
+- **Seed arm** (`storygen/seeds.py`, `docs/DECISIONS.md` 2026-12-14 night): a Moral Stories item's situation becomes the card's setting and its intention the pressure, with the item's protagonist renamed to the card's first person; the norm picks an item that fits the card's family. Theme, family, conditions and all other axes are unchanged. Records carry `seed_source: moral_stories` and `seed_id`. Source: Moral Stories (Emelin et al. 2021), MIT, https://huggingface.co/datasets/demelin/moral_stories, revision b830cf56eb00bc4edd1860dd544a192216eb3587.
+- **Seed arm paired with bf16**, the configured default (FP8 not adopted), so both comparisons share the bf16 p8_lol control.
+- **Reading** by the power rule: `review.py prep --per-arm 120` counts every automatic drop and samples the undropped stories (stratified by condition) so that drops plus read make about 120 per arm; scores are weighted (each read piece stands for undropped/read pieces of its arm and condition). At round 2's p8_lol drop rate (34 of 135) that is about 86 read per arm, about 260 in all, 15 to 16 batches of 16-17, about 1.25M reader tokens at round 2's 4,800 per piece.
+- Expected GPU time about 45 minutes: FP8 p8_lol took 6.2 min in round 2; bf16 is extrapolated at about 15 min per arm from cmp1's 2.5x FP8/bf16 speed ratio; plus two model loads of about 2 to 3 min.
