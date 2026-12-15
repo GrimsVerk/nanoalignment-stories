@@ -28,6 +28,8 @@ Next, in order:
 - After round 2: test Moral Stories situations as outline seeds (MIT, checked; `docs/DECISIONS.md` 2026-12-14). Classics as examples: dropped.
 - **Round 3: prepared 2026-12-14 night, ready to run unattended** (only after the nanoalignment Tier 2 gate and impossible-probe result have had the GPU, CoS 2026-12-14). Design in `docs/DECISIONS.md` (2026-12-14 night) and `docs/storygen-prompt-log.md` ("Round 3, prepared"). Launch, from this worktree, when the GPU is free (the script also waits up to 3 h for it):
 
-  `nohup scripts/round3.sh > data/rounds/r3.log 2>&1 &`
+  `nohup scripts/round3.sh >> data/rounds/r3.log 2>&1 &`
+
+  First try (2026-12-15 02:14 UTC) failed at the bf16 load: the launch environment had `GPU_UTIL=0.55`, leaving 0.14 GiB for the KV cache. Fixed: the script now pins 0.78 for both loads and waits until that much VRAM is free; rerun with the line above (it removes the empty arm dirs and starts at the bf16 load). Details: `docs/storygen-run-log.md`, "Round 3: bf16 load failed".
 
   It runs two model loads on 45 fresh cards (seed 2026112103): bf16 KV with p8_lol and p8_lol_ms (Moral Stories seeds), then FP8 KV with p8_lol_fp8; then builds `data/rounds/r3read/` (symlinks) and the blind batches with `review.py prep --per-arm 120` (drops plus read about 120 per arm, 16-17 pieces per batch, expect about 15-16 batches) and prints `arm_report.py`. Expected GPU time about 45 min (bf16 about 15 min per arm, extrapolated from cmp1's FP8/bf16 ratio; FP8 about 6 min; plus two loads). Done when the log ends with `=== round 3 done`. Then: readers on `data/rounds/r3read/review/batch-*.md` (prompt `docs/reader-prompt.md`), `uv run python scripts/review.py score data/rounds/r3read`, `uv run python scripts/arm_report.py data/rounds/r3read`, log the round. Copy drops already checked: real outline echoes, filter unchanged.
